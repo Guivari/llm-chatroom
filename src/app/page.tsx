@@ -1,63 +1,125 @@
-import Image from "next/image";
+'use client';
+import { useState, useRef, useEffect } from 'react';
 
 export default function Home() {
+  const [messages, setMessages] = useState<Array<{type: string, content: string}>>([]);
+  const [input, setInput]       = useState<string>("");
+  const [loading, setLoading]   = useState<boolean>(false);
+  const chatEndRef = useRef<HTMLDivElement>(null)
+  
+  useEffect(()=>{
+    chatEndRef.current?.scrollIntoView({behavior: 'smooth'})
+  })
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    
+    const userMessage = input;
+    
+    if (!input.trim()) return;
+    
+    setInput("");
+    
+    // Add to messages
+    setMessages(prev => [...prev, { type: 'user', content: userMessage }]);
+    setLoading(true);
+    
+    try {
+      // fetch api
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: userMessage,
+          chatUUID: '1eaa7809-ab33-4cf4-9227-7073dc018646'
+        })
+      });
+      if (!res.ok) {
+        throw new Error(`Backend responded with status: ${res.status}`);
+      }
+
+      // handle response
+      const data = await res.json();
+      const responseContent = data.message_content || 'No response';
+      setMessages(prev => [...prev, {   // adding llm response to messages
+        type: 'llm', 
+        content: responseContent
+      }]);
+    } 
+    catch (error) {
+      console.error('API Error:', error);
+      setMessages(prev => [...prev, { 
+        type: 'error', 
+        content: 'Failed to send message. Please try again.'
+      }]);
+    }
+    setLoading(false);
+
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+    <div className="flex min-h-screen items-center justify-center bg-neutral-50 font-sans dark:bg-black">
+      <main className="flex min-h-screen w-full max-w-6xl flex-col items-center pt-8 bg-white dark:bg-black sm:items-start">
+
+        <h1 className="max-w-m text-2xl font-semibold leading-10 tracking-tight text-black dark:text-neutral-50">
+          Algobash LLM Chatroom
+        </h1>
+        
+        <div className="w-full">
+          <div className="grid grid-cols-4 grid-rows-3 gap-4 py-10 h-150">
+            
+            <div className="p-5 rounded-xl bg-neutral-900 col-span-1 row-span-3 text-neutral-500">
+              History
+            </div>
+
+            {/* chat window */}
+            <div className="p-5 rounded-xl bg-neutral-900 col-span-3 row-span-2 overflow-y-auto">
+              { 
+                messages.length < 1 ? (
+                  <div className="inline-block w-full h-full align-middle text-neutral-500 text-center">
+                    <div>
+                      Start chat!
+
+                    </div>
+                  </div>
+                ) : (
+                messages.map((msg, idx) => 
+                  <div 
+                    key={idx} 
+                    className={
+                      `p-5 
+                      ${msg.type === 'user' ? 'text-right' : msg.type === 'llm' ? 'text-left': 'text-center'}`}>
+                    <div className={
+                      `inline-block max-w-[90%] p-3 rounded-2xl text-left
+                      ${msg.type === 'user' ? 'bg-neutral-500 text-white' : msg.type === 'llm' ? 'bg-neutral-800 text-black': 'bg-blue-900 text-white'}}`}>
+                      {msg.content}
+                    </div>
+                  </div>
+                )
+              )
+              }
+
+              {/* scroll here after new message */}
+              <div ref={chatEndRef} /> 
+            </div>
+
+            <div className="p-5 rounded-xl bg-neutral-900 col-span-3 col-start-2 row-start-3">
+              <form 
+                className='block w-full h-full'
+                onSubmit={handleSubmit}>
+                <input
+                  type='text'
+                  className="w-full h-full focus:outline-none wrap-normal resize-none" 
+                  placeholder="Ask anything!" 
+                  value={input} 
+                  onChange={(e) => setInput(e.target.value)}
+                />
+              </form>
+            </div>
+            
+          </div>
         </div>
       </main>
     </div>
